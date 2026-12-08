@@ -85,9 +85,17 @@ export async function overpass(q, rounds = 1, f = fetch) {
     try {
       const r = await f(u, { method: 'POST', headers: { 'user-agent': UA, 'content-type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(240000) });
       if (r.ok) {
-        const j = await r.json();
+        const txt = await r.text(); let j;
+        try { j = JSON.parse(txt); }
+        catch (e) { // 伺服器回 200 但內容是 XML／HTML 錯誤頁：把裡面的錯誤訊息印出來，判斷是太大還是太忙
+          const msg = (txt.match(/<remark>([\s\S]*?)<\/remark>/) || txt.match(/<strong[^>]*>[^<]*<\/strong>\s*([^<]+)/) || [, txt.replace(/<[^>]+>/g, ' ')])[1].replace(/\s+/g, ' ').trim().slice(0, 100);
+          last = msg || 'not JSON'; if (/timed out|out of memory|run out/i.test(msg)) big = true;
+          console.log(`  ${host} 回了錯誤頁（${msg || '看不懂的內容'}），換下一台…`);
+          j = null;
+        }
+        if (!j) {}
         // 逾時或記憶體不夠時，伺服器仍回 200，但資料不完整，remark 會寫原因
-        if (j.remark && /error|timed out|out of memory/i.test(j.remark)) { last = j.remark; big = true; console.log(`  ${host}：這塊太大（${j.remark.slice(0, 70)}）`); }
+        else if (j.remark && /error|timed out|out of memory/i.test(j.remark)) { last = j.remark; big = true; console.log(`  ${host}：這塊太大（${j.remark.slice(0, 70)}）`); }
         else { fails = 0; return j; }
       } else {
         last = 'HTTP ' + r.status; if (r.status === 504) big = true;

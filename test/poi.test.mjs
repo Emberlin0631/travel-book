@@ -60,8 +60,9 @@ test('Overpass：伺服器逾時就換台，整塊太大就切四塊，結果不
     const d = decodeURIComponent(o.body.slice(5));
     const bb = d.match(/\(area\.a\)\(([^)]+)\)/)[1].split(',').map(Number);
     if (bb[2] - bb[0] > 1.5) return { ok: false, status: 504 };   // 整縣：逾時
-    if (hosts.length % 4 === 0) return { ok: true, json: async () => ({ elements: [], remark: 'runtime error: Query timed out' }) }; // 偶爾回不完整
-    return { ok: true, json: async () => ({ elements: [{ type: 'node', id: Math.round(bb[0] * 10 + bb[1]), lat: bb[0], lon: bb[1], tags: { name: 'x' } }] }) };
+    if (hosts.length % 4 === 0) return { ok: true, text: async () => JSON.stringify({ elements: [], remark: 'runtime error: Query timed out' }) }; // 偶爾回不完整
+    if (hosts.length % 7 === 0) return { ok: true, text: async () => '<?xml version="1.0"?><osm><remark> runtime error: Query run out of memory using about 512 MB of RAM. </remark></osm>' }; // XML 錯誤頁：記憶體不夠
+    return { ok: true, text: async () => JSON.stringify({ elements: [{ type: 'node', id: Math.round(bb[0] * 10 + bb[1]), lat: bb[0], lon: bb[1], tags: { name: 'x' } }] }) };
   };
   const els = await fetchRegion('["name"="X"]', [0, 0, 2, 2], fake);
   assert.ok(new Set(hosts).size === 3, '三台都有用到');
